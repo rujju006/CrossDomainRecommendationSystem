@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot with Visualization</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script type="text/javascript" src="lib/d3-dsv.min.js"></script>
+    <script type="text/javascript" src="lib/d3-geo-projection.v2.min.js"></script>
+    <script type="text/javascript" src="lib/d3-legend.min.js"></script>
+    <script type="text/javascript" src="lib/d3-tip.min.js"></script>
+    <script type="text/javascript" src="lib/d3.v5.min.js"></script>
+    <script type="text/javascript" src="lib/topojson.v2.min.js"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            background-color: #f9f9f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            transition: align-items 0.3s ease;
+        }
+
+        .chat-box {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 800px;
+            padding: 20px;
+            overflow-y: auto;
+            max-height: 70vh;
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+            background-color: #f9f9f9;
+            border-radius: 10px;
+        }
+
+        .message {
+            padding: 12px 45px 12px 20px; /* Added right padding for copy button space */
+            margin-bottom: 10px;
+            border-radius: 8px;
+            max-width: 80%;
+            word-wrap: break-word;
+            position: relative;
+        }
+
+        .user-message {
+            background-color: #e6f7ff;
+            color: #333;
+            align-self: flex-end;
+        }
+
+        .ai-message {
+            background-color: #f0f0f0;
+            color: #333;
+            align-self: flex-start;
+        }
+
+        .input-area {
+            background-color: white;
+            padding: 15px;
+            border-top: 1px solid #ddd;
+            display: flex;
+            align-items: center;
+            width: 100%;
+            max-width: 800px;
+            border-radius: 10px;
+            overflow-y: auto;
+            max-height: 150px;
+            margin-bottom: 20px; /* Added margin-bottom here */
+        }
+
+        .input-box {
+            flex-grow: 1;
+            background-color: #f0f0f0;
+            border: none;
+            color: #333;
+            padding: 10px;
+            border-radius: 50px;
+            font-size: 1em;
+            resize: none;
+            outline: none;
+            white-space: pre-wrap;
+        }
+
+        .send-button {
+            background-color: #4CAF50;
+            border: none;
+            color: white;
+            padding: 10px 15px;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 1em;
+            margin-left: 10px;
+            border-radius: 50px;
+            cursor: pointer;
+        }
+
+        .loading {
+            font-style: italic;
+            color: #999;
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+
+        .header {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #333;
+            font-size: 1.2em;
+            font-weight: bold;
+            background-color: white;
+            padding: 10px 15px;
+            border-radius: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        body.input-bottom {
+            align-items: flex-end;
+        }
+
+        .copy-button {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background-color: #ddd;
+            border: none;
+            padding: 5px 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            opacity: 0.7;
+            transition: opacity 0.2s ease;
+        }
+
+        .what-can-i-help {
+          position: absolute;
+          bottom: 480px;
+          font-weight: bold;
+          font-size: 2em;
+          transition: opacity 0.3s ease;
+        }
+
+        body.input-bottom .what-can-i-help {
+          opacity: 0;
+          pointer-events: none;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            width: 80%;
+            max-height: 80vh;
+            text-align: center;
+            box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.3);
+            overflow: auto;
+        }
+
+        .close-button {
+            float: right;
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+        .d3-tip {
+            line-height: 1.5;
+            font-weight: bold;
+            padding: 10px;
+            background: rgba(50, 50, 50, 0.9); /* Dark grey */
+            color: #fff;
+            border-radius: 5px;
+            box-shadow: 0px 0px 5px rgba(0, 0, 0, 0.3);
+            position: absolute; /* Ensure it is positioned above other elements */
+            z-index: 10000; /* High z-index to appear above other elements */
+            pointer-events: none; /* Prevent blocking interactions */
+        }
+
+        .d3-tip:after {
+            box-sizing: border-box;
+            display: inline;
+            font-size: 10px;
+            width: 100%;
+            line-height: 1;
+            color: rgba(50, 50, 50, 0.9);
+            content: "\25BC";
+            position: absolute;
+            text-align: center;
+        }
+
+        .d3-tip.n:after {
+            margin: -1px 0 0 0;
+            top: 100%;
+            left: 0;
+        }
+
+        /* Link styling */
+        path.link {
+            fill: none;
+            stroke: #D8A7B1; /* Slate blue */
+            stroke-width: 1px;
+            stroke-opacity: 0.6;
+        }
+
+        /* Node styling */
+        circle {
+            fill: #ff7f50; /* Coral */
+            stroke: #ff4500; /* Orange red */
+            stroke-width: 2px;
+            transition: fill 0.3s, stroke 0.3s;
+        }
+
+        circle:hover {
+            fill: #ffa07a; /* Light salmon */
+            stroke: #ff6347; /* Tomato */
+        }
+
+        /* Node label styling */
+        text {
+            fill: #2f4f4f; /* Dark slate gray */
+            font: 14px "Trebuchet MS", sans-serif;
+            pointer-events: none;
+        }
+
+        /* Background styling */
+        body {
+            background-color: #f5f5f5; /* White smoke */
+            font-family: "Trebuchet MS", Arial, sans-serif;
+        }
+
+        svg {
+            border: 1px solid #ccc;
+            box-shadow: 0px 0px 15px rgba(0, 0, 0, 0.2);
+        }
+
+    </style>
+</head>
+<body>
+    <div class="header">RecommenderGPT</div>
+    <div class="chat-box" id="chat-box">
+    </div>
+    <div class="what-can-i-help">What can I help with?</div>
+    <div class="input-area">
+        <input type="text" id="input-box" class="input-box" placeholder="Ask anything">
+        <button class="send-button" onclick="sendMessage()">Send</button>
+    </div>
+
+    <script>
+        const chatBox = document.getElementById('chat-box');
+        const inputBox = document.getElementById('input-box');
+        const body = document.body;
+
+        var bookKeeping = new Map();
+        var lastClickedNode = null;
+        var firstTime = true;
+
+        inputBox.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        async function sendSubQueries(source) {
+            data = bookKeeping.get(source).get("response");
+            initialLength = bookKeeping.size;
+            // Add code to handle undefined response
+            try {
+                    for (let i = 0; i < data.response.book_recommendations.length; i++) {
+                        const match = data.response.book_recommendations[i].match(/Title: (.*?), Genres: (.*?), Author: \[(.*?)\], Description: (.*)/);
+                        const [, title, genres, author, description] = match;
+                        // console.log('User message:', bookInfo.get("target"));
+                        const subQuery = title.trim();
+                        console.log('User message:', subQuery);
+                        if (bookKeeping.get(subQuery).get("response")== undefined) {
+                            const subResponse = await fetch('/chat', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify({ message: subQuery })
+                            });
+                            const subData = await subResponse.json();
+                            if (subResponse.ok) {
+                                bookKeeping.get(subQuery).set("response",subData);
+                                for (let i = 0; i < subData.response.book_recommendations.length; i++) {
+                                    const match = subData.response.book_recommendations[i].match(/Title: (.*?), Genres: (.*?), Author: \[(.*?)\], Description: (.*)/);
+                                    const [, title, genres, author, description] = match;
+                                    if (bookKeeping.get(title.trim()) == undefined) {
+                                        bookInfo = new Map();
+                                        bookInfo.set("target", title.trim());
+                                        bookInfo.set("genre", genres.trim());
+                                        bookInfo.set("author", author.trim());
+                                        bookInfo.set("value", "book");
+                                        bookInfo.set("source", subQuery);
+                                        bookInfo.set("response", undefined);
+                                        bookKeeping.set(bookInfo.get("target"),bookInfo);
+                                    }
+                                }
+                                for (let i = 0; i < subData.response.movie_recommendations.length; i++) {
+                                    const match = subData.response.movie_recommendations[i].match(/Title: (.*?), Genres: (.*?), Cast: (.*?), Description: (.*)/);
+                                    const [, title, genres, cast, description] = match;
+                                    if (bookKeeping.get(title.trim()) == undefined) {
+                                        movieInfo = new Map();
+                                        movieInfo.set("target", title.trim());
+                                        movieInfo.set("genre", genres.trim());
+                                        movieInfo.set("author", cast.trim());
+                                        movieInfo.set("value", "movie");
+                                        movieInfo.set("source", subQuery);
+                                        movieInfo.set("response", undefined);
+                                        bookKeeping.set(movieInfo.get("target"),movieInfo);
+                                    }
+                                }
+                            }
+                            else {
+                                appendMessage('Error: Failed to get response.', 'ai-message');
+                            }
+                        }
+                    }
+                    for (let i = 0; i < data.response.movie_recommendations.length; i++) {
+                        const match = data.response.movie_recommendations[i].match(/Title: (.*?), Genres: (.*?), Cast: (.*?), Description: (.*)/);
+                        const [, title, genres, cast, description] = match;
+                        const subQuery = title.trim();
+                        if (bookKeeping.get(subQuery).get("response")== undefined) {
+                            // console.log('User message:', subQuery);
+                            console.log('User message:', subQuery);
+                            const subResponse = await fetch('/chat', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify({ message: subQuery })
+                            });
+                            const subData = await subResponse.json();
+                            if (subResponse.ok) {
+                                bookKeeping.get(subQuery).set("response",subData);
+                                for (let i = 0; i < subData.response.book_recommendations.length; i++) {
+                                    const match = subData.response.book_recommendations[i].match(/Title: (.*?), Genres: (.*?), Author: \[(.*?)\], Description: (.*)/);
+                                    const [, title, genres, author, description] = match;
+                                    if (bookKeeping.get(title.trim()) == undefined) {
+                                        bookInfo = new Map();
+                                        bookInfo.set("target", title.trim());
+                                        bookInfo.set("genre", genres.trim());
+                                        bookInfo.set("author", author.trim());
+                                        bookInfo.set("value", "book");
+                                        bookInfo.set("source", subQuery);
+                                        bookInfo.set("response", undefined);
+                                        bookKeeping.set(bookInfo.get("target"),bookInfo);
+                                    }
+                                }
+                                for (let i = 0; i < subData.response.movie_recommendations.length; i++) {
+                                    const match = subData.response.movie_recommendations[i].match(/Title: (.*?), Genres: (.*?), Cast: (.*?), Description: (.*)/);
+                                    const [, title, genres, cast, description] = match;
+                                    if (bookKeeping.get(title.trim()) == undefined) {
+                                        movieInfo = new Map();
+                                        movieInfo.set("target", title.trim());
+                                        movieInfo.set("genre", genres.trim());
+                                        movieInfo.set("author", cast.trim());
+                                        movieInfo.set("value", "movie");
+                                        movieInfo.set("source", subQuery);
+                                        movieInfo.set("response", undefined);
+                                        bookKeeping.set(movieInfo.get("target"),movieInfo);
+                                    }
+                                }
+                            }
+                            else {
+                               appendMessage('Error: Failed to get response.', 'ai-message');
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                    appendMessage('Error: Could not connect to the server.', 'ai-message');
+                }
+                console.log('Bookkeeping:', bookKeeping);
+                if (bookKeeping.size > initialLength && !firstTime) {
+
+                    showModelWithGraph();
+                }
+            }
+        async function sendMessage() {
+            //clear previous bookKeeping
+            bookKeeping.clear();
+            firstTime = true;
+            const userMessage = inputBox.value.trim();
+            if (userMessage) {
+                appendMessage(userMessage, 'user-message');
+                inputBox.value = '';
+
+                body.classList.add('input-bottom');
+
+                appendMessage('...', 'loading');
+
+                try {
+                    const response = await fetch('/chat', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ message: userMessage })
+                    });
+
+                    const data = await response.json();
+
+                    const loadingMessage = document.querySelector('.loading');
+                    if (loadingMessage) loadingMessage.remove();
+
+                    if (response.ok) {
+                        let responseMessage = '';
+
+                        // Add Filters & Genres heading if available
+                        if (data.response?.filters && Array.isArray(data.response.filters) && data.response.filters.length > 0) {
+                            responseMessage += `⚙️ **Names:** ${data.response.filters.join(', ')}\n\n`;
+                        }
+
+                        // Add Genres section if available
+                        if (data.response?.genres && Array.isArray(data.response.genres) && data.response.genres.length > 0) {
+                            responseMessage += `🎭 **Genres:** ${data.response.genres.join(', ')}\n\n`;
+                        }
+
+                        query = new Map();
+                        query.set("target", "Query");
+                        query.set("genre", "NA");
+                        query.set("author", "NA");
+                        query.set("value", "query");
+                        query.set("source", "NA");
+                        query.set("response", data);
+                        bookKeeping.set(query.get("target"),query);
+
+                        // Extract structured data from string-based books
+                        if (data.response?.book_recommendations?.length > 0) {
+                            responseMessage += '**Book Recommendations:**\n\n';
+                            responseMessage += data.response.book_recommendations
+                                .map(bookStr => {
+                                    const match = bookStr.match(/Title: (.*?), Genres: (.*?), Author: \[(.*?)\], Description: (.*)/);
+                                    if (!match) return '📖 *Unknown Book*\n\n🎭 Genres: Unknown\n\n👤 Author: Unknown\n\n📝 No description available.';
+                                    const [, title, genres, author, description] = match;
+                                    bookInfo = new Map();
+                                    bookInfo.set("target", title.trim());
+                                    bookInfo.set("genre", genres.trim());
+                                    bookInfo.set("author", author.trim());
+                                    bookInfo.set("value", "book");
+                                    bookInfo.set("source", query.get("target"));
+                                    bookInfo.set("response", undefined);
+                                    bookKeeping.set(bookInfo.get("target"),bookInfo);
+                                    return `📖 *${title.trim()}*\n\n🎭 Genres: ${genres.trim()}\n\n👤 Author: ${author.trim()}\n\n📝 ${description.trim()}`;
+                                })
+                                .join('\n\n');
+                        }
+
+                        // Extract structured data from string-based movies
+                        if (data.response?.movie_recommendations?.length > 0) {
+                            responseMessage += '\n\n🎬 **Movie Recommendations:**\n\n';
+                            responseMessage += data.response.movie_recommendations
+                                .map(movieStr => {
+                                    const match = movieStr.match(/Title: (.*?), Genres: (.*?), Cast: (.*?), Description: (.*)/);
+                                    if (!match) return '🎥 *Unknown Movie*\n\n🎭 Genres: Unknown\n\n👤 Cast: Unknown\n\n📝 No description available.';
+                                    const [, title, genres, cast, description] = match;
+                                    movieInfo = new Map();
+                                    movieInfo.set("target", title.trim());
+                                    movieInfo.set("genre", genres.trim());
+                                    movieInfo.set("author", cast.trim());
+                                    movieInfo.set("value", "movie");
+                                    movieInfo.set("source", query.get("target"));
+                                    movieInfo.set("response", undefined);
+                                    bookKeeping.set(movieInfo.get("target"),movieInfo);
+                                    return `🎥 *${title.trim()}*\n\n🎭 Genres: ${genres.trim()}\n\n👤 Cast: ${cast.trim()}\n\n📝 ${description.trim()}`;
+                                })
+                                .join('\n\n');
+                        }
+                        appendMessage(responseMessage, 'ai-message');
+                        sendSubQueries(query.get("target"));
+                    }  else {
+                        appendMessage('Error: Failed to get response.', 'ai-message');
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                   appendMessage('Error: Could not connect to the server.', 'ai-message');
+                }
+            }
+        }
+
+        // Create the modal dynamically
+        const modal = document.createElement('div');
+        modal.classList.add('modal');
+        modal.style.display = "none";
+        modal.innerHTML = `
+            <div class="modal-content">
+                <span class="close-button">&times;</span>
+                <h2>Visualization Data</h2>
+                <div id="visualization-container"></div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        // Get modal elements
+        const modalContent = document.getElementById('visualization-container');
+        const closeButton = modal.querySelector('.close-button');
+
+        // Event listener for close button
+        closeButton.onclick = () => {
+            modal.style.display = "none";
+            const svgElement = modalContent.querySelector('svg');
+            if (svgElement) {
+                svgElement.remove();
+            }
+        };
+
+        // Define tooltip
+        var tip = d3.tip()
+        .attr('class', 'd3-tip')
+        .attr("id", "tooltip")
+        .offset([-10, 0])
+        .html(function(d) {
+        const rawAuthor = d.author || '';
+        const isLongList = rawAuthor.split(' ').length > 5;
+        const cleanAuthor = rawAuthor.replace(/^['"]+|['"]+$/g, '');
+
+        let label, displayValue;
+
+        if (isLongList) {
+            const castList = cleanAuthor.split(/[,]+/).join(' ').split(' ');
+            const compactCast = castList.slice(0, 5).join(' ');
+            const remaining = castList.length - 5;
+            label = "Cast";
+            displayValue = `${compactCast}${remaining > 0
+            ? ` <span style="font-style: italic; font-size: 11px; color: #ccc;">+${remaining} more</span>`
+            : ''}`;
+        } else {
+            label = "Author";
+            displayValue = cleanAuthor;
+        }
+
+        // 🧠 Dynamic genre splitting using capitalization
+        function extractGenres(rawGenreString) {
+        if (!rawGenreString) return "N/A";
+        const genreChunks = rawGenreString
+            .replace(/([a-z])([A-Z])/g, '$1|$2') // Insert split marker before caps
+            .split('|')
+            .map(s => s.trim())
+            .filter(Boolean);
+        return genreChunks.slice(0, 2).join(', ') || "N/A";
+        }
+
+    const genre = extractGenres(d.genre);
+
+    if (d.name == "Query") {
+        return `
+        <div style="text-align: left; font-family: 'Segoe UI', sans-serif; font-size: 13px; color: #f0f0f0;">
+            <div>
+            <span style="font-weight: 600; color: #ffd54f;">User Query</span> 
+            </div>
+        </div>
+        `;
+    }
+
+    return `
+    <div style="text-align: left; font-family: 'Segoe UI', sans-serif; font-size: 13px; color: #f0f0f0;">
+        <div>
+        <span style="font-weight: 600; color: #ffd54f;">${label}:</span> ${displayValue}
+        </div>
+        <div>
+        <span style="font-weight: 600; color: #81d4fa;">Genre:</span> ${genre}
+        </div>
+    </div>
+    `;});
+
+        // Function to show model with the D3 graph
+        function showModelWithGraph() {
+            modal.style.display = "flex";
+            // Clear only the child elements of the SVG
+            d3.select("#visualization-container svg").remove();
+            fetch('/book_movie.csv')
+                .then(response => response.text())
+                .then(csvData => {
+                // Parse the CSV data (you might need a helper function)
+                const data = d3.csvParse(csvData);
+
+                // Filter out rows with NAN targets
+                // const validLinks = data.filter(d => d.target !== null);
+
+                var validLinks1 = Array.from(bookKeeping);
+                var validLinks = []
+                validLinks1.forEach(function(link) {
+                    validLinks.push(Object.fromEntries(link[1]))
+                })
+
+                validLinks = validLinks.slice(1); // Remove the first element (the query itself)
+
+                // Assign genre to the central node (source node) for rows with NAN targets
+                const centralNodeGenres = {};
+                validLinks.forEach(d => {
+                    if (d.target === "Query") {
+                        centralNodeGenres[d.source] = "NULL";
+                    }
+                });
+
+                tip.hide();
+                // Initialize SVG
+                var width = 2000;
+                var height = 1000;
+
+                var svg = d3.select("#visualization-container").append("svg")
+                    .attr("width", "100%")
+                    .attr("height", "auto")
+                    .attr("viewBox", `0 0 ${width} ${height}`);
+
+                // Define a blur filter
+                svg.append("defs")
+                    .append("filter")
+                    .attr("id", "blurFilter")
+                    .attr("x", "0")
+                    .attr("y", "0")
+                    .attr("width", "200%")
+                    .attr("height", "200%")
+                    .append("feGaussianBlur")
+                    .attr("in", "SourceGraphic")
+                    .attr("stdDeviation", "5");
+
+                // Call tooltip in the context of your visualization
+                svg.call(tip);
+
+                var links = validLinks; // Use only valid links
+                var nodes = {};
+
+                // Compute the distinct nodes from the links and ensure each node has a name
+                links.forEach(function(link) {
+                    link.source = nodes[link.source] || (nodes[link.source] = { name: link.source, genre: centralNodeGenres[link.source] || link.genre, author: centralNodeGenres[link.source] || link.author, value: link.value });
+                    link.target = nodes[link.target] || (nodes[link.target] = { name: link.target, genre: link.genre, author: link.author, value: link.value });
+                });
+
+                var nodeArray = Object.values(nodes);
+                console.log(nodeArray);
+
+                // Create force simulation
+                var simulation = d3.forceSimulation(nodeArray)
+                    .force("link", d3.forceLink(links).distance(200).strength(1).id(d => d.name)) // Increase link distance to 200
+                    .force("charge", d3.forceManyBody().strength(-500))
+                    .force("center", d3.forceCenter(width / 2, height / 2))
+                    .force("collision", d3.forceCollide().radius(30)) // Prevent overlap of nodes
+                    .on("tick", tick);
+
+                // Add the links
+                var path = svg.append("g")
+                    .selectAll("path")
+                    .data(links)
+                    .enter()
+                    .append("path")
+                    .attr("class", "link")
+                    .style("stroke", function(d) {
+                        return d.value === 'Book' ? '#000000' : '#333333'; // Slate blue or medium slate blue
+                    })
+                    .style("stroke-width", function(d) {
+                        return d.value === 'Book' ? '4px' : '3px';
+                    })
+                    .style("filter", "url(#blurFilter)") // Apply blur filter to links
+                    .style("stroke-dasharray", "2 6");
+
+                // Define the nodes
+                var node = svg.selectAll(".node")
+                    .data(nodeArray)
+                    .enter().append("g")
+                    .attr("class", "node")
+                    .call(d3.drag()
+                        .on("start", dragstarted)
+                        .on("drag", dragged)
+                        .on("end", dragended));
+
+                // Add the nodes
+                node.append("circle")
+                .attr("id", function(d) {
+                    return (d.name || "unnamed").replace(/\s+/g, '').toLowerCase();
+                })
+                .attr("r", 20) // Slightly larger radius for better visibility
+                .on('mouseover', tip.show)
+                .on('mouseout', tip.hide)
+                .style("filter", "url(#blurFilter)") // Apply blur filter to nodes
+                .style("fill", function(d) {
+                    let fillColor;
+                    console.log(d.value)
+                    if (d.value === 'book') {
+                        fillColor = '#B4C5E4'; // Beige
+                    } else if (d.value === 'movie') {
+
+                        fillColor = '#B6D7B9'; // Light Blue
+                    }
+                    else {console.log("OUT"); console.log(d.value); console.log(d)}
+
+                    //console.log(`Node: ${d.name}, Type: ${d.value}, Genre: ${d.genre}, Fill: ${fillColor}`);
+                    return fillColor;
+                })
+                .style("stroke", function(d) {
+                    return d.genre === 'Fiction' ? '#ff4500' : '#4682b4'; // Orange red for Fiction, Steel blue for others
+                });
+
+                node.each(function(d) {
+                      const g = d3.select(this);
+
+                      // Add image based on value
+                      if (d.index === 0 ){
+                      g.append("circle")
+                      .attr("r", 20)
+                      .style("fill", "#FFD6A5");
+                      }
+                      else if (d.value === 'book') {
+                        g.append("image")
+                          .attr("href", "icons/books.svg")
+                          .attr("width", 30)
+                          .attr("height", 30)
+                          .attr("x", -15)
+                          .attr("y", -15);
+                      } else if (d.value === 'movie') {
+                        g.append("image")
+                          .attr("href", "icons/movie.svg")
+                          .attr("width", 30)
+                          .attr("height", 30)
+                          .attr("x", -15)
+                          .attr("y", -15);
+                      }
+                      g.on('mouseover', tip.show)
+                        .on('mouseout', tip.hide)
+});
+
+                node.append("text")
+                .attr("text-anchor", "middle")
+                .attr("dy", -20) // Position above the node
+                .style("font-weight", "bold")
+                .attr("font-size", "10px")
+                .attr("font-family", "sans-serif")
+                .attr("fill", "#555")
+                .text(function(d) { return d.name; });
+                // Highlight only the first source node and its direct target nodes
+                var firstSourceNode = null;
+                if (firstTime)
+                {
+                    firstSourceNode = validLinks[0].source.name;
+                    firstTime = false;
+                }
+                else {
+                    firstSourceNode = lastClickedNode;
+                }
+
+                // Function to update highlights dynamically
+                function updateHighlights(clickedNode) {
+                    lastClickedNode = clickedNode;
+                    sendSubQueries(clickedNode);
+                    const newHighlightedNodes = new Set([clickedNode]);
+                    const newTargetNodes = new Set();
+
+                    // Add only the direct target nodes of the clicked node
+                    validLinks.forEach(link => {
+                        if (link.source.name === clickedNode) {
+                            newHighlightedNodes.add(link.target.name);
+                            newTargetNodes.add(link.target.name);
+                        }
+                        if (link.target.name === clickedNode) {
+                        newHighlightedNodes.add(link.source.name);
+                        newTargetNodes.add(link.source.name);
+                        }
+                    });
+
+                    // Update styles for nodes
+                    node.select("circle")
+                        .style("filter", d => newHighlightedNodes.has(d.name) ? null : "url(#blurFilter)")
+                        .style("opacity", d => newHighlightedNodes.has(d.name) ? 1 : 0.3); // Reduce opacity for blurred nodes
+
+                    node.select("image")
+                        .style("filter", d => newHighlightedNodes.has(d.name) ? null : "url(#blurFilter)")
+                        .style("opacity", d => newHighlightedNodes.has(d.name) ? 1 : 0.3); // Reduce opacity for blurred nodes
+
+                    // Add click event to dynamically update highlights
+                    node.select("circle")
+                    .on("click", function(event, d) {
+                        if (newHighlightedNodes.has(event.name)) {
+                            updateHighlights(event.name); // Update highlights when any node is clicked
+                        }
+
+                    });
+
+                    node.select("image")
+                    .on("click", function(event, d) {
+                        if (newHighlightedNodes.has(event.name)) {
+                            updateHighlights(event.name); // Update highlights when any node is clicked
+                        }
+
+                    });
+                    // Update styles for links
+                    path.style("filter", d =>
+                        (d.source.name === clickedNode && newTargetNodes.has(d.target.name))
+                        ||  (d.target.name === clickedNode && newTargetNodes.has(d.source.name)) ? null : "url(#blurFilter)")
+                        .style("opacity", d =>
+                            ((d.source.name === clickedNode && newTargetNodes.has(d.target.name))
+                        ||  (d.target.name === clickedNode && newTargetNodes.has(d.source.name)) ? 1 : 0.3))
+
+                    // Update styles for node labels
+                    node.select("text")
+                        .style("filter", d => newHighlightedNodes.has(d.name) ? null : "url(#blurFilter)")
+                        .style("opacity", d => newHighlightedNodes.has(d.name) ? 1 : 0.3); // Reduce opacity for blurred labels
+                }
+
+                // Initialize highlights for the first source node
+                updateHighlights(firstSourceNode);
+
+                // // Add click event to dynamically update highlights
+                // node.select("circle")
+                //     .on("click", function(event, d) {
+                //         updateHighlights(event.name); // Update highlights when any node is clicked
+                //     });
+
+                    // Center the firstSourceNode
+                const centerNode = nodeArray.find(node => node.name === firstSourceNode);
+                if (centerNode) {
+                    centerNode.fx = width / 2; // Center x-coordinate
+                    centerNode.fy = height / 2; // Center y-coordinate
+                }
+                // Add the curvy lines
+                function tick() {
+                    path.attr("d", function(d) {
+                        return `M${d.source.x},${d.source.y}L${d.target.x},${d.target.y}`;
+                    });
+
+                    node.attr("transform", function(d) {
+                        return `translate(${d.x},${d.y})`;
+                    });
+                }
+
+                function dragstarted(d) {
+                    if (!d3.event.active) simulation.alphaTarget(0.3).restart();
+                    d.fx = d.x;
+                    d.fy = d.y;
+                }
+
+                function dragged(d) {
+                    d.fx = d3.event.x;
+                    d.fy = d3.event.y;
+                }
+
+                function dragended(d) {
+                    if (!d3.event.active) simulation.alphaTarget(0);
+                    d.fx = null;
+                    d.fy = null;
+                }
+            }).catch(function(error) {
+                console.log(error);
+            });
+        }
+
+        function appendMessage(message, className) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message', className);
+
+            if (className === 'ai-message') {
+                messageDiv.innerHTML = marked.parse(message); // Convert Markdown to HTML
+
+                const copyButton = document.createElement('button');
+                copyButton.classList.add('copy-button');
+                copyButton.textContent = 'Copy';
+                copyButton.onclick = () => {
+                    navigator.clipboard.writeText(message).then(() => {
+                        console.log('Text copied to clipboard');
+                    }).catch(err => {
+                        console.error('Could not copy text: ', err);
+                    });
+                };
+
+                messageDiv.appendChild(copyButton);
+
+                const visualizationButton = document.createElement('button');
+                visualizationButton.classList.add('view-visualization-button');
+                visualizationButton.textContent = 'View Visualization';
+                visualizationButton.onclick = showModelWithGraph; // Call the new function
+                messageDiv.appendChild(visualizationButton);
+            } else {
+                messageDiv.textContent = message;
+            }
+
+            chatBox.appendChild(messageDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+    </script>
+</body>
+</html>

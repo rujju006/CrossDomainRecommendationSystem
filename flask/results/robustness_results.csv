@@ -1,0 +1,16 @@
+query_type,query,movie_count,book_count
+ambiguous,action,48,19
+ambiguous,romance,50,47
+ambiguous,something good,50,16
+ambiguous,thriller,50,50
+ambiguous,popular,22,29
+noisy,I want to watch a moviie with lots of acton and explosins,27,19
+noisy,book with magic and dragons and stuff you know,49,42
+noisy,somthing like star wars but with more robots and less space,50,42
+noisy,romantic comedy with that actress I can't remember her name,50,48
+noisy,book series fantasy with magic school,50,42
+edge,,0,0
+edge,zzzzzzzzzzzzzzz,50,50
+edge,123456789,50,50
+edge,!@#$%^&*(),50,50
+edge,a,50,50

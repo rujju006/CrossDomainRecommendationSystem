@@ -1,0 +1,21 @@
+query,movies_score,books_score,genres_score
+Recommend some thriller novels by Dan Brown,1,1,1
+Movies like Interstellar or Inception,1,0,1
+Sci-fi books and movies with time travel elements,1,1,1
+Anything by Agatha Christie?,1,1,1
+Comedy films starring Jim Carrey,0,0,0
+Books similar to The Alchemist,1,1,1
+I want something romantic and light-hearted to watch,1,1,1
+I'm in the mood for an intense crime thriller,1,0,1
+"Just finished reading Sapiens, now what?",0,0,1
+Looking for a feel-good weekend watch with family,1,0,1
+Show me something inspirational based on true stories,1,1,1
+Suggest a movie for a long flight — engaging but not too heavy,0,0,1
+Any good horror flicks from the 90s?,1,1,1
+Animated films by Pixar,1,0,1
+Books about Indian mythology,0,1,1
+Give me a documentary about climate change,1,1,1
+Best biopics to watch,1,0,1
+Tell me something by Stephen King,0,1,1
+My kid loves animals — any good movies for them?,1,1,1
+I'm feeling nostalgic — something from my childhood maybe?,1,1,1

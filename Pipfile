@@ -1,0 +1,25 @@
+[[source]]
+name = "pypi"
+url = "https://pypi.org/simple"
+verify_ssl = true
+
+[requires]
+python_version = "3.9"
+
+[packages]
+fastembed = "*"
+langchain-ollama = "*"
+langchain-core = "*"
+ollama = "*"
+qdrant-client = "*"
+flask = "*"
+numpy = "*"
+scipy = "*"
+transformers = "*"
+
+[dev-packages]
+black = "*"
+flake8 = "*"
+
+[scripts]
+start = "python app.py"

@@ -1,0 +1,21 @@
+query,movie_genre_diversity,book_genre_diversity
+Recommend some thriller novels by Dan Brown,0.9193131260485439,0.7157643550571319
+Movies like Interstellar or Inception,0.9945532817487696,0.9750684266086381
+Sci-fi books and movies with time travel elements,0.9492843189623537,0.9876572613320163
+Anything by Agatha Christie?,0.9774389112076663,0.9642955990094397
+Comedy films starring Jim Carrey,0.0,0.9132798160141379
+Books similar to The Alchemist,0.9727772362705289,0.9914496520778229
+I want something romantic and light-hearted to watch,0.8710136336858132,0.9870211514747594
+I'm in the mood for an intense crime thriller,0.8959672928053755,0.9510496305027286
+"Just finished reading Sapiens, now what?",0.5700338813359286,0.956348528413963
+Looking for a feel-good weekend watch with family,0.8827733530256727,0.8922323724802491
+Show me something inspirational based on true stories,0.8693101599743229,0.7109704735706394
+Suggest a movie for a long flight — engaging but not too heavy,0.9694354332181181,0.9693753051128096
+Any good horror flicks from the 90s?,0.8453477377969456,0.9874391422795372
+Animated films by Pixar,0.978961460551531,0.9307246787727077
+Books about Indian mythology,0.9629437561394749,0.9959265793825206
+Give me a documentary about climate change,0.3816130758533793,0.9526215336047648
+Best biopics to watch,0.9120935967932703,0.9706103516037015
+Tell me something by Stephen King,0.8973274661320545,1.0
+My kid loves animals — any good movies for them?,0.9860005077543548,0.9526564248644495
+I'm feeling nostalgic — something from my childhood maybe?,0.8569333411197527,0.9710459299447972
